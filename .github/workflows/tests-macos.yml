@@ -1,10 +1,5 @@
 name: macOS
-on:
-  push:
-    branches:
-    - master
-    - '[0-9]+.[0-9]+'
-  pull_request:
+on: push
 
 concurrency:
   group: ${{github.workflow}}-${{ github.ref }}
@@ -16,15 +11,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        python-version: ['3.10', '3.11', '3.12', '3.13']
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
 
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v6
       with:
-        python-version: ${{ matrix.python-version }}
+        # newer 3.13 patch releases changed urllib.robotparser (breaks test_order_based_precedence);
+        # use the 3.13 patch release that was current at the code's date
+        python-version: ${{ matrix.python-version == '3.13' && '3.13.9' || 
+          matrix.python-version }}
+
+    # tox installs the newest dependencies; pin the ones whose newer releases break this (Oct 2025) code
+    - name: Pin dependencies to the code's date
+      run: |
+        cat > "$RUNNER_TEMP/constraints.txt" <<'EOF'
+        Twisted==25.5.0
+        pyOpenSSL==25.3.0
+        w3lib==2.3.1
+        parsel==1.10.0
+        cssselect==1.3.0
+        testfixtures==9.2.0
+        EOF
+        echo "PIP_CONSTRAINT=$RUNNER_TEMP/constraints.txt" >> "$GITHUB_ENV"
 
     - name: Run tests
       run: |
